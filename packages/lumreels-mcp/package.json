@@ -1,0 +1,46 @@
+{
+  "name": "lumreels-mcp",
+  "version": "0.6.1",
+  "mcpName": "io.github.lumtekvn/lumreels",
+  "description": "MCP launcher for LumReels: AI agents turn text into vertical 9:16 MP4 videos on your own computer",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "lumreels-mcp": "bin/lumreels-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "tools.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "video",
+    "reels",
+    "shorts",
+    "tiktok",
+    "ai-video",
+    "claude",
+    "codex"
+  ],
+  "homepage": "https://reels.lumtek.net",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lumtekvn/lumreels.git",
+    "directory": "packages/lumreels-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/lumtekvn/lumreels/issues"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/check.mjs"
+  }
+}

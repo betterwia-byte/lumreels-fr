@@ -1,0 +1,57 @@
+# phụ thuộc + thứ sinh lúc cài (npm install → engine/setup.mjs)
+node_modules/
+engine/vendor/
+engine/fonts/
+engine/audio/samples/*.wav
+
+# dữ liệu chạy
+jobs/
+_out_test/
+**/.hyperframes/
+**/scene/lib/
+*.log
+
+# bí mật
+.env
+.env.*
+!.env.example
+
+# tài liệu tham chiếu riêng (video tham chiếu, manifest nguồn, log gỡ dấu) — không đưa lên repo
+templates/ref/
+templates/private/
+templates/sources/
+
+# thử nghiệm nội bộ (lô dựng thử, runner, brief agent)
+tests/
+
+# site: bản build + video demo (tạo bằng node site/build.mjs) và script đẩy lên máy chủ riêng
+site/dist/
+site/shots/
+site/.build-cache.json
+site/.og-source
+site/.publish.lock/
+site/deploy.sh
+site/publish.sh
+
+# cấu hình máy/agent
+.claude/
+
+# python
+__pycache__/
+*.pyc
+engine/audio/samples/voices/
+jobs/*/audio/
+_pr/
+_plans/
+_final/
+
+# LumReels Edit: môi trường + model + font dựng lúc cài (node edit/setup.mjs), dữ liệu chạy
+edit/.venv/
+edit/askeditor/models/
+edit/askeditor/.cache/
+edit/askeditor/fonts/BeVietnamPro/
+edits/
+longs/
+# kho cảnh b-roll của người dùng (edit/broll.mjs)
+broll-lib/
+/dist/

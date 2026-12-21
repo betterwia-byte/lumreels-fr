@@ -1,0 +1,145 @@
+{
+  "manifest_version": "0.3",
+  "name": "lumreels",
+  "display_name": "LumReels",
+  "version": "0.6.1",
+  "description": "Turn text into vertical 9:16 MP4 reels with 160+ styles, rendered on your own computer.",
+  "long_description": "Launcher for the LumReels app (https://github.com/lumtekvn/lumreels). It finds LumReels on this computer (LUMREELS_DIR, %LOCALAPPDATA%\\LumReels\\app or ~/.lumreels/app) and runs its MCP server. If LumReels is not installed yet, every tool replies with install instructions; nothing is downloaded or installed by this extension.",
+  "author": {
+    "name": "Lumtek",
+    "url": "https://github.com/lumtekvn"
+  },
+  "homepage": "https://reels.lumtek.net",
+  "documentation": "https://github.com/lumtekvn/lumreels#try-it-with-your-agent",
+  "support": "https://github.com/lumtekvn/lumreels/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lumtekvn/lumreels"
+  },
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "reels",
+    "shorts",
+    "tiktok",
+    "ai-video"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/bin/lumreels-mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/bin/lumreels-mcp.mjs"
+      ],
+      "env": {
+        "LUMREELS_DIR": "${user_config.lumreels_dir}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "list_templates",
+      "description": "List the vertical video styles (built-in and installed packs), filter by category, source or keyword."
+    },
+    {
+      "name": "get_template",
+      "description": "Get the full guidance of one style plus the scene-authoring contract, so an agent can write the HTML scene."
+    },
+    {
+      "name": "create_video",
+      "description": "Create a video job from a style and your text (one or many styles, now or scheduled)."
+    },
+    {
+      "name": "rewrite_script",
+      "description": "Rewrite raw text into a script that fits a style's content slots, character limits and duration."
+    },
+    {
+      "name": "submit_scene",
+      "description": "Submit the HTML scene (and audio plan) an agent wrote for a job."
+    },
+    {
+      "name": "preview_job",
+      "description": "Render a 16-frame contact sheet of a job so the agent can look at it and fix the scene."
+    },
+    {
+      "name": "render_job",
+      "description": "Render the job to MP4 (1080x1920 by default) and copy it to your output folder."
+    },
+    {
+      "name": "set_audio",
+      "description": "Change music, voice-over or sound effects of a rendered video without re-rendering the picture."
+    },
+    {
+      "name": "get_job",
+      "description": "Status, errors, MP4/preview paths, API cost and recent log of one job."
+    },
+    {
+      "name": "list_jobs",
+      "description": "List the most recent jobs."
+    },
+    {
+      "name": "list_voices",
+      "description": "List voice-over voices you can use (preset voices and your own cloned voices)."
+    },
+    {
+      "name": "list_packs",
+      "description": "List installed .lumpack style packs and their items."
+    },
+    {
+      "name": "inspect_pack",
+      "description": "Check a .lumpack file without installing it and report errors, warnings and items."
+    },
+    {
+      "name": "edit_video",
+      "description": "Edit your own talking-head clip in a chosen style: cut pauses and retakes, captions, zooms, 9:16 reframe, music."
+    },
+    {
+      "name": "list_broll_library",
+      "description": "List the clips in your own b-roll library."
+    },
+    {
+      "name": "add_broll",
+      "description": "Add a clip to your b-roll library."
+    },
+    {
+      "name": "revise_edit",
+      "description": "Revise a finished edit in plain words (\"cut the first 3 seconds\", \"fewer zooms\") without re-analysing."
+    },
+    {
+      "name": "get_edit",
+      "description": "Status, current step, MP4 path, revisions and checks of one edit."
+    },
+    {
+      "name": "cut_long_video",
+      "description": "Scan a long video (podcast, livestream, up to 4 hours) and pick the moments that work as standalone reels."
+    },
+    {
+      "name": "get_long",
+      "description": "Progress of a long-video scan and its scored clip list."
+    },
+    {
+      "name": "build_reels",
+      "description": "Build reels from the chosen clips of a long video."
+    }
+  ],
+  "tools_generated": false,
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.0.0"
+    }
+  },
+  "user_config": {
+    "lumreels_dir": {
+      "type": "directory",
+      "title": "LumReels folder (optional)",
+      "description": "Only if you installed LumReels somewhere unusual: the folder that contains mcp/server.mjs. Leave empty to auto-detect.",
+      "required": false
+    }
+  }
+}
