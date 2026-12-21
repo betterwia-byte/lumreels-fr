@@ -79,10 +79,19 @@
   });
 
   // Bản hướng dẫn mẫu AI đọc: auto (theo ngôn ngữ nội dung) · vi · en. Chữ trên video luôn theo ngôn ngữ nội dung.
-  // Cùng luật đoán ngôn ngữ với engine/audio/voice.mjs detectLang.
+  // Cùng luật đoán ngôn ngữ (vi / fr / en) với engine/audio/voice.mjs detectLang (bản rút gọn của danh sách từ Pháp).
   const GLANGS = ['auto', 'vi', 'en'];
-  const VI_CHARS = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
-  const contentLang = () => { const s = $('#content').value; return VI_CHARS.test(s) ? 'vi' : /[a-z]{2}/i.test(s) ? 'en' : 'vi'; };
+  const VI_CHARS = /[ăđơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
+  const FR_ONLY = /[çœëïûî]/i;
+  const FR_WORDS = /(?:^|[^a-zà-ÿ])(le|les|des|une|est|sont|pour|dans|avec|sur|pas|vous|nous|cette|qui|du|au|aux|je|tu|elle|ils|mais|chaque|votre|notre|et|l'|d'|qu')(?![a-zà-ÿ])/gi;
+  const frHits = (s) => new Set((s.match(FR_WORDS) || []).map((w) => w.replace(/^[^a-zà-ÿ]/i, '').toLowerCase())).size;
+  const contentLang = () => {
+    const s = $('#content').value;
+    if (VI_CHARS.test(s)) return 'vi';
+    const h = frHits(s);
+    if (h >= 2 || FR_ONLY.test(s) || (h >= 1 && /[éèàùâêô]/i.test(s))) return 'fr';
+    return /[âêô]/i.test(s) ? 'vi' : /[a-z]{2}/i.test(s) ? 'en' : 'vi';
+  };
   let glang = 'auto';
   try { const g = localStorage.getItem('lumreels.guidanceLang'); if (GLANGS.includes(g)) glang = g; } catch { /* bỏ qua */ }
   function setGlang(g, focus) {

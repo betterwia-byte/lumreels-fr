@@ -156,7 +156,8 @@ export function readGuidance(ref) {
 export function readGuidanceLang(ref, lang = 'vi') {
   const t = resolveTemplate(ref);
   if (!t?.file) return null;
-  if (lang === 'en' && t.source === 'builtin') {
+  // tiếng Pháp: guidance Anh (nhãn trung tính) nếu có, rồi dùng luật "chữ trên màn" tiếng Pháp trong prompt
+  if ((lang === 'en' || lang === 'fr') && t.source === 'builtin') {
     const en = path.join(GUIDANCE_EN_DIR, `${t.ref}.md`);
     if (fs.existsSync(en)) return { md: fs.readFileSync(en, 'utf8'), lang: 'en' };
   }

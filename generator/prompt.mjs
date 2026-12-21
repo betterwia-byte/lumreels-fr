@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectLang, voiceLang, DEFAULT_VOICE_EN } from '../engine/audio/voice.mjs';
+import { detectLang, voiceLang, DEFAULT_VOICE_EN, DEFAULT_VOICE_FR } from '../engine/audio/voice.mjs';
 import { isCloneVoice } from '../engine/audio/voice-store.mjs';
 import crypto from 'node:crypto';
 import { readGuidanceLang, wrapUntrusted } from '../packs/registry.mjs';
@@ -44,7 +44,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 function audioRule(a, content = '') {
   if (!a || typeof a !== 'object') return '';
   const r = [];
-  // ngôn ngữ lời đọc: giọng cụ thể → theo giọng; "auto" → đoán từ nội dung (có dấu tiếng Việt → vi, không thì en)
+  // ngôn ngữ lời đọc: giọng cụ thể → theo giọng; "auto" → đoán từ nội dung (dấu Việt → vi, từ/dấu Pháp → fr, không thì en)
   const lang = a.voice && a.voice !== 'auto' && a.voice !== 'none' ? voiceLang(a.voice) : detectLang(content);
   if (a.music === 'none') r.push('KHÔNG nhạc nền: `"music": null`');
   else if (a.music && a.music !== 'auto') r.push(`nhạc nền dùng đúng \`"style": "${a.music}"\``);
@@ -52,6 +52,7 @@ function audioRule(a, content = '') {
   if (a.voice === 'none') r.push('KHÔNG lời đọc: `"voice": null` (kể cả mẫu có narration)');
   else if (a.voice && a.voice !== 'auto') r.push(`CÓ lời đọc (kể cả mẫu không có narration), \`"speaker": "${a.voice}"\`: 1–3 câu ngắn bám nội dung trên màn hình, câu cuối nói tên thương hiệu/CTA nếu có`);
   if (isCloneVoice(a.voice)) r.push('lời đọc viết bằng TIẾNG VIỆT (giọng nhân bản của người dùng chỉ đọc tiếng Việt), kể cả khi nội dung là tiếng Anh');
+  else if (a.voice !== 'none' && lang === 'fr') r.push(`lời đọc (nếu có) viết bằng TIẾNG PHÁP đủ dấu (é è à ç…), tự nhiên, ~2,7 từ/giây, số viết chữ số thường (12 %, 5 €)${a.voice === 'auto' || !a.voice ? `, \`"speaker": "${DEFAULT_VOICE_FR}"\`` : ''}`);
   else if (a.voice !== 'none' && lang === 'en') r.push(`lời đọc (nếu có) viết bằng TIẾNG ANH, ~2,7 từ/giây${a.voice === 'auto' || !a.voice ? `, \`"speaker": "${DEFAULT_VOICE_EN}"\`` : ''}`);
   return r.length ? `  - Người dùng đã chọn âm thanh: ${r.join('; ')}.
 ` : '';
@@ -137,6 +138,7 @@ export function pickGuidance(job) {
 
 /** Câu soát chữ ở bước Tự kiểm / vòng duyệt (api.mjs). */
 export function screenTextCheck(lang) {
+  if (lang === 'fr') return 'mọi chữ trên màn là TIẾNG PHÁP đủ dấu (é è ê à ç œ), không còn chữ tiếng Việt hay tiếng Anh nào (kể cả nhãn cố định), dấu không bị mất hay bị cắt';
   return lang === 'en'
     ? 'mọi chữ trên màn là TIẾNG ANH (không còn chữ tiếng Việt nào, kể cả nhãn cố định), không bị cắt'
     : 'chữ tiếng Việt đủ dấu không bị cắt';
@@ -144,6 +146,12 @@ export function screenTextCheck(lang) {
 
 /** Luật ngôn ngữ chữ trên màn khi nó khác bản guidance (hoặc nội dung tiếng Anh). guidanceLang 'vi' + screen 'en' = đường dự phòng. */
 export function screenLangRule(screen, guidanceLang) {
+  if (screen === 'fr') return `
+## Ngôn ngữ chữ trên màn: TIẾNG PHÁP (luật này thắng mọi chỗ khác trong đề)
+- Nội dung người dùng viết bằng tiếng Pháp → MỌI chữ trên màn hình viết bằng TIẾNG PHÁP tự nhiên, ĐỦ DẤU (é è ê à â ù û î ï ô ç œ, chữ hoa giữ dấu: "ÉCONOMISEZ"), kể cả nhãn cố định (đếm ngược, huy hiệu, nút, chú thích, đơn vị), chữ vẽ trong canvas/SVG/3D. KHÔNG dịch sang tiếng Việt hay tiếng Anh.
+- Giá trị ô trong \`brief.json\` cũng bằng tiếng Pháp; tên ô (key) giữ đúng như §3. Quy ước Pháp: khoảng trắng trước \`%\`, \`€\`, \`?\`, \`!\`, \`:\` (\`12 %\`, \`59 €\`); dấu nháy kiểu \`l'été\`; không đổi tên thương hiệu. Chữ Pháp dài hơn tiếng Anh ~15–20 %: chừa chỗ, giữ giới hạn ký tự §3.
+- Chữ ví dụ (Việt hoặc Anh) trong guidance ("CÒN", "BUY NOW"…) KHÔNG lên video — thay bằng cụm tiếng Pháp tương đương ("PLUS QUE", "J'EN PROFITE"), cùng vai trò/độ dài. Chỉ lấy PHONG CÁCH, bố cục, nhịp từ guidance. Font phải có đủ dấu Pháp (bộ latin: Montserrat, Anton, Oswald, Playfair… đều đủ); kiểm bằng preview.
+`;
   if (screen !== 'en') {
     return guidanceLang === 'en' ? `
 ## Ngôn ngữ chữ trên màn: TIẾNG VIỆT (luật này thắng mọi chỗ khác trong đề)
@@ -201,7 +209,7 @@ ${job.content}
 ${screenLangRule(lang, picked.lang)}
 ## Các bước (làm đúng thứ tự)
 1. Đọc kỹ GUIDANCE (dưới) và AUTHORING (dưới).
-2. Rút "ô nội dung" theo §3 của guidance từ nội dung người dùng. ${lang === 'en' ? 'Viết TIẾNG ANH (xem mục "Ngôn ngữ chữ trên màn").' : 'Viết tiếng Việt đủ dấu.'} Ô nào cần số thì TÍNH THẬT (ghi công thức + giả định). Ghi \`brief.json\`:
+2. Rút "ô nội dung" theo §3 của guidance từ nội dung người dùng. ${lang === 'fr' ? 'Viết TIẾNG PHÁP đủ dấu (xem mục "Ngôn ngữ chữ trên màn").' : lang === 'en' ? 'Viết TIẾNG ANH (xem mục "Ngôn ngữ chữ trên màn").' : 'Viết tiếng Việt đủ dấu.'} Ô nào cần số thì TÍNH THẬT (ghi công thức + giả định). Ghi \`brief.json\`:
    \`{ "templateId": "${job.templateId}", "durationS": ${D}, "slots": { <tên ô>: <giá trị> }, "calc": { "formula": "...", "assumptions": "...", "checks": "..." }, "notes": "chỗ phải rút gọn/đoán" }\`
    Nội dung thiếu ô bắt buộc thì tự đặt hợp lý và ghi vào notes. Không bịa số liệu thực tế (giá, lãi suất thật) — dùng đúng số người dùng đưa, còn lại ghi "giả định".
 3. Viết \`scene/index.html\` theo AUTHORING (khung bắt buộc, mọi khung là hàm của t, chỉ dùng ./lib, không gọi mạng) và GUIDANCE §4–§8. ${scaleNote}

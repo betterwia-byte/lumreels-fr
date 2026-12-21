@@ -194,6 +194,21 @@ node cli.mjs make --template 009 --content script.txt --duration 30 --at 2026-12
 node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (default) · 16:9 · 4:3 · 3:4
 ```
 
+## French (voice-over and on-screen text)
+
+French content now works end to end, next to Vietnamese and English:
+
+- **Language detection**: text with French words or letters (`é è ç œ…`, `le/les/des/pour/dans…`) is detected as `fr`. It used to fall back to English (or to Vietnamese when it contained `ê`), so the AI wrote the on-screen text in the wrong language and the voice-over was read by an English or Vietnamese voice.
+- **On-screen text**: the build and rewrite prompts ask for natural French with all accents (`é è ê à ç œ`, kept in capitals), French typography (`12 %`, `59 €`) and French replacements for the example labels of the style guidance.
+- **Voices**: `ff_siwis` (Kokoro-82M French voice, local, needs `pip install kokoro soundfile` plus `espeak-ng`), `edge:fr-FR-DeniseNeural` / `edge:fr-FR-HenriNeural` (needs network), and `say:Thomas` / `say:Amélie`, the French voices built into macOS (local, nothing to install). With `voice: "auto"` and French content the default is `ff_siwis`; if neither Kokoro nor edge-tts is installed on a Mac, the macOS voice is used.
+- **Speech normalisation**: `12 %` is read "12 pour cent", `59 €` "59 euros", `&` "et".
+
+```bash
+node cli.mjs make --voice say:Thomas ...   # French voice-over with the macOS voice
+```
+
+Check: `node server/test/french-check.mjs`
+
 ## How it works
 
 ```

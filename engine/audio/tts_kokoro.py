@@ -2,7 +2,7 @@
 
   python engine/audio/tts_kokoro.py <jobs.json>
   jobs.json: [{"text": "...", "out": "đường/dẫn.wav", "voice": "af_heart"}, ...]
-Giọng bắt đầu bằng "a" = giọng Mỹ, "b" = giọng Anh (af_/am_/bf_/bm_ = nữ/nam). WAV 24 kHz mono.
+Giọng bắt đầu bằng "a" = giọng Mỹ, "b" = giọng Anh (af_/am_/bf_/bm_ = nữ/nam), "ff_" = giọng Pháp (ff_siwis; cần espeak-ng). WAV 24 kHz mono.
 In 1 dòng JSON mỗi câu xong: {"out": ..., "ok": true} hoặc {"out": ..., "ok": false, "error": ...}.
 Cài: pip install kokoro soundfile (lần đầu tải ~330 MB mô hình từ Hugging Face).
 """
@@ -30,7 +30,7 @@ def main():
     pipes = {}
 
     def pipe(voice):
-        code = voice[:1] if voice[:1] in ("a", "b") else "a"
+        code = voice[:1] if voice[:1] in ("a", "b", "f") else "a"  # f = tiếng Pháp (ff_siwis)
         if code not in pipes:
             pipes[code] = KPipeline(lang_code=code, repo_id=REPO, model=model)
         return pipes[code]

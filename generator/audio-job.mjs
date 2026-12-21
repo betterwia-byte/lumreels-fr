@@ -36,21 +36,21 @@ export function listVersions(id) {
   return out;
 }
 
-/** Hỏi AI viết lời đọc ngắn khớp mốc. lang 'vi' | 'en' (mặc định: đoán từ nội dung). Trả [{t, text}]. */
+/** Hỏi AI viết lời đọc ngắn khớp mốc. lang 'vi' | 'en' | 'fr' (mặc định: đoán từ nội dung). Trả [{t, text}]. */
 export async function writeNarration(job, spec, duration, { log = () => {}, lang = detectLang(job.content) } = {}) {
-  const en = lang === 'en';
+  const en = lang === 'en', fr = lang === 'fr';
   const dir = jobDir(job.id);
   const brief = fs.existsSync(path.join(dir, 'brief.json')) ? fs.readFileSync(path.join(dir, 'brief.json'), 'utf8').slice(0, 6000) : '';
   const g = fs.existsSync(guidancePath(job.templateId)) ? fs.readFileSync(guidancePath(job.templateId), 'utf8') : '';
   const s9 = (g.match(/##\s*9\.[^\n]*\n([\s\S]*?)(\n##\s|$)/) || [])[1] || '';
   const marks = (spec?.sfx || []).map((s) => `${s.t}s ${s.name}`).join(', ');
-  const prompt = `Viết LỜI ĐỌC ${en ? 'TIẾNG ANH (English)' : 'tiếng Việt'} cho 1 video dọc ${duration.toFixed(1)} giây đã dựng xong (không đổi hình).
+  const prompt = `Viết LỜI ĐỌC ${fr ? 'TIẾNG PHÁP (français)' : en ? 'TIẾNG ANH (English)' : 'tiếng Việt'} cho 1 video dọc ${duration.toFixed(1)} giây đã dựng xong (không đổi hình).
 Trả ĐÚNG 1 khối JSON, không thêm gì: {"lines":[{"t":<giây bắt đầu>,"text":"<câu>"}]}
 
 Luật:
-- 1 đến ${duration > 12 ? 5 : 3} câu, mỗi câu ngắn. Tốc độ đọc ${en ? '~2,7 từ tiếng Anh/giây' : '~4,5 âm tiết/giây'}: câu phải đọc xong trước "t" câu sau và trước giây ${(duration - 0.3).toFixed(1)}.
+- 1 đến ${duration > 12 ? 5 : 3} câu, mỗi câu ngắn. Tốc độ đọc ${fr ? '~2,6 từ tiếng Pháp/giây' : en ? '~2,7 từ tiếng Anh/giây' : '~4,5 âm tiết/giây'}: câu phải đọc xong trước "t" câu sau và trước giây ${(duration - 0.3).toFixed(1)}.
 - Câu đầu bắt đầu trong 0,1–0,6s. Đặt "t" trùng mốc chuyển động chính (mốc tiếng động: ${marks || 'không có'}).
-- Chỉ dùng ý, số, tên thương hiệu có trong nội dung/brief; không bịa số. ${en ? 'Viết bằng tiếng Anh tự nhiên kiểu người bản xứ (nội dung gốc tiếng Việt thì dịch ý), viết số bằng chữ số bình thường ($5, 12%, 2024).' : 'Tiếng Việt đủ dấu, viết số bằng chữ số bình thường.'}
+- Chỉ dùng ý, số, tên thương hiệu có trong nội dung/brief; không bịa số. ${fr ? 'Viết bằng tiếng Pháp tự nhiên, đủ dấu (é è à ç œ), kiểu người bản xứ, tutoiement/vouvoiement theo nội dung gốc (nội dung gốc tiếng Việt/Anh thì dịch ý); số viết bằng chữ số bình thường (12 %, 5 €, 2024).' : en ? 'Viết bằng tiếng Anh tự nhiên kiểu người bản xứ (nội dung gốc tiếng Việt thì dịch ý), viết số bằng chữ số bình thường ($5, 12%, 2024).' : 'Tiếng Việt đủ dấu, viết số bằng chữ số bình thường.'}
 - Có tên thương hiệu/CTA thì câu cuối nói tên đó.
 ${s9 ? `- Gợi ý giọng/lời của mẫu: ${s9.trim().slice(0, 600)}` : ''}
 

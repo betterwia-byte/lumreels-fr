@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run } from '../lib.mjs';
 import { readWav, writeWav, normalizeRms, SR } from './dsp.mjs';
@@ -12,21 +13,47 @@ import { isCloneVoice, cloneRef } from './voice-store.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_VOICE = 'Hải Đăng';
 export const DEFAULT_VOICE_EN = 'af_heart';
+export const DEFAULT_VOICE_FR = 'ff_siwis';
 const PY = process.env.LUMREELS_PYTHON || 'python';
 
-/** Giọng Kokoro: a/b = Mỹ/Anh, f/m = nữ/nam (af_heart, bm_george…). */
-export const isKokoroVoice = (v) => /^[ab][fm]_[a-z]+$/.test(String(v));
-/** Ngôn ngữ của 1 giọng: Kokoro và edge en-* → 'en', còn lại 'vi'. */
+/** Giọng Kokoro: a/b = Mỹ/Anh, f/m = nữ/nam (af_heart, bm_george…); ff_siwis = tiếng Pháp. */
+export const isKokoroVoice = (v) => /^([ab][fm]|ff)_[a-z]+$/.test(String(v));
+/** Giọng Kokoro tiếng Pháp (ff_siwis). */
+export const isKokoroFrVoice = (v) => /^ff_[a-z]+$/.test(String(v));
+/** Giọng có sẵn của macOS (lệnh `say`), viết "say:Thomas". Chỉ chạy trên máy Mac, không cần mạng. */
+export const isSayVoice = (v) => /^say:[\p{L} ()-]+$/u.test(String(v));
+/** Ngôn ngữ của 1 giọng: ff_/fr-FR/say:Thomas… → 'fr'; Kokoro af_/bf_ và edge en-* → 'en'; còn lại 'vi'. */
 export function voiceLang(v) {
   const s = String(v || '').replace(/^edge:/, '');
+  if (isKokoroFrVoice(s) || /^fr-[A-Z]{2}-/.test(s) || (isSayVoice(s) && SAY_FR_NAMES.test(s.slice(4)))) return 'fr';
   return isKokoroVoice(s) || /^en-[A-Z]{2}-/.test(s) ? 'en' : 'vi';
 }
-// Chữ cái chỉ tiếng Việt có (không tính á/é/í… vì tiếng Tây Ban Nha/Pháp cũng có).
-const VI_CHARS = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
-/** Đoán ngôn ngữ nội dung: có dấu tiếng Việt → 'vi', không thì 'en'. Trống → 'vi'. */
+// Tên giọng Pháp của macOS (xem `say -v '?'` → fr_FR / fr_CA).
+const SAY_FR_NAMES = /^(Thomas|Amélie|Jacques|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/;
+// Chữ cái chỉ tiếng Việt có (không tính á/é/í… vì tiếng Tây Ban Nha/Pháp cũng có; cũng không tính â/ê/ô vì tiếng Pháp có).
+const VI_CHARS = /[ăđơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
+// Chữ cái không có trong tiếng Việt, đủ để kết luận tiếng Pháp (è/ù/é/à/â/ê/ô thì Việt hay Pháp đều có).
+const FR_ONLY_CHARS = /[çœëïûî]/i;
+const ACCENTED = /[éèàùâêô]/i;
+// Từ chức năng đặc trưng tiếng Pháp (không trùng tiếng Anh/Việt; Tây Ban Nha: bỏ de/la/que/en).
+const FR_WORDS = new Set(['le', 'les', 'des', 'une', 'est', 'sont', 'pour', 'dans', 'avec', 'sur', 'pas', 'vous', 'nous', 'cette', 'qui', 'du', 'au', 'aux', 'ça', 'je', 'tu', 'il', 'elle', 'ils', 'ne', 'ce', 'mais', 'ou', 'où', 'très', 'chaque', 'votre', 'notre', 'être', 'avoir', 'faire', 'comme', 'aussi', 'sans', 'chez', 'mon', 'ton', 'ses', 'mes', 'ces', 'et', "c'est", "l'", "d'", "qu'"]);
+const frWordHits = (s) => {
+  const toks = s.toLowerCase().match(/[a-zà-ÿœ]+(?:'[a-zà-ÿ]+)?|[a-zà-ÿ]+'/g) || [];
+  const hits = new Set();
+  for (const t of toks) {
+    if (FR_WORDS.has(t)) hits.add(t);
+    const m = t.match(/^([ldcjmnst]|qu)'/); // l'été, d'un, qu'il → l' d' qu'
+    if (m) hits.add(m[1] === 'qu' ? "qu'" : m[1] + "'");
+  }
+  return hits.size;
+};
+/** Đoán ngôn ngữ nội dung: dấu tiếng Việt → 'vi'; dấu/từ tiếng Pháp → 'fr'; còn lại có chữ → 'en'. Trống → 'vi'. */
 export function detectLang(text) {
   const s = String(text || '');
   if (VI_CHARS.test(s)) return 'vi';
+  const hits = frWordHits(s);
+  if (hits >= 2 || FR_ONLY_CHARS.test(s) || (hits >= 1 && ACCENTED.test(s))) return 'fr';
+  if (/[âêô]/i.test(s)) return 'vi'; // như cũ: â/ê/ô đứng một mình (không có từ Pháp) vẫn coi là Việt
   return /[a-z]{2}/i.test(s) ? 'en' : 'vi';
 }
 
@@ -102,16 +129,32 @@ const SAY_EN = [
   [new RegExp(String.raw`\b(${NUM})\s?(bn|tn|[kKmMbB])\b`, 'g'), (_, n, m) => `${numToEnglish(n)} ${MULT[m]}`],
   [new RegExp(String.raw`(${NUM})`, 'g'), (_, n) => numToEnglish(n)],
 ];
-/** Chữ trên màn hình → chữ đưa vào TTS. lang 'en' đọc số/%, $, năm kiểu Anh; 'vi' giữ cách đọc tiếng Việt. */
+// ---------- tiếng Pháp: %, &, €, $, ký hiệu (số thì TTS Pháp tự đọc) ----------
+const SAY_FR = [
+  [/&/g, ' et '],
+  [/\+/g, ' plus '],
+  [/(\d+(?:[.,]\d+)?)\s*%/g, '$1 pour cent'],
+  [/(\d+(?:[.,]\d+)?)\s*(?:€|EUR\b)/g, '$1 euros'],
+  [/€\s*(\d+(?:[.,]\d+)?)/g, '$1 euros'],
+  [/\$\s*(\d+(?:[.,]\d+)?)/g, '$1 dollars'],
+  [/\b(\d+)\s?[kK]\b/g, '$1 mille'],
+  [/\bn°\s?(\d+)/gi, 'numéro $1'],
+  [/\bhttps?:\/\//gi, ''],
+  [/\.(com|fr|net|org)\b/gi, ' point $1'],
+  [/@/g, ' arobase '],
+];
+/** Chữ trên màn hình → chữ đưa vào TTS. 'en' đọc số/%, $, năm kiểu Anh; 'fr' đọc %, €, & kiểu Pháp; 'vi' giữ cách đọc tiếng Việt. */
 export function toSpeech(text, lang = 'vi') {
   let s = String(text);
-  for (const [re, rep] of lang === 'en' ? SAY_EN : SAY) s = s.replace(re, rep);
+  for (const [re, rep] of lang === 'en' ? SAY_EN : lang === 'fr' ? SAY_FR : SAY) s = s.replace(re, rep);
   return s.replace(/[*_#]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Giọng edge-tts tương ứng khi phải dự phòng. */
 const EDGE = { female: 'vi-VN-HoaiMyNeural', male: 'vi-VN-NamMinhNeural' };
 // Kokoro → edge-tts cùng giọng vùng + giới: a/b = Mỹ/Anh, f/m = nữ/nam.
+// Pháp: mặc định nữ (Denise) / nam (Henri); giọng Kokoro ff_siwis là nữ.
+const EDGE_FR = { female: 'fr-FR-DeniseNeural', male: 'fr-FR-HenriNeural' };
 const EDGE_EN = { af: 'en-US-AvaMultilingualNeural', am: 'en-US-AndrewNeural', bf: 'en-GB-SoniaNeural', bm: 'en-GB-RyanNeural' };
 // Giọng nữ có sẵn của VieNeu v3 Turbo (còn lại là nam): Trúc Ly, Mai Anh, Thùy Dung, Ngọc Huyền, Ngọc Trân,
 // Ngọc Linh, Đoan Trang, Thục Đoan, Mỹ Duyên, Quỳnh Anh, Kim Thanh. Nam hay dùng: Hải Đăng (mặc định), Thiện Minh (kể chuyện).
@@ -120,8 +163,19 @@ const FEMALE = /trúc ly|mai anh|thùy dung|ngọc|đoan|mỹ duyên|quỳnh anh
 export function edgeVoiceFor(voice) {
   const v = String(voice || '');
   if (/^[a-z]{2}-[A-Z]{2}-\w+Neural$/.test(v)) return v;
+  if (isKokoroFrVoice(v)) return EDGE_FR.female;
+  if (isSayVoice(v)) return /^say:(Thomas|Jacques|Reed|Rocko|Grandpa|Eddy)\b/.test(v) ? EDGE_FR.male : EDGE_FR.female;
   if (isKokoroVoice(v)) return EDGE_EN[v.slice(0, 2)];
   return FEMALE.test(v) ? EDGE.female : EDGE.male;
+}
+
+/** Giọng macOS (`say -v Thomas`): đọc `text` ra AIFF rồi đổi sang WAV 48 kHz. Chỉ có trên máy Mac. */
+async function saySynth(voice, text, dst) {
+  if (process.platform !== 'darwin') throw new Error('giọng say: chỉ có trên macOS');
+  const name = String(voice).replace(/^say:/, ''), aiff = dst.replace(/\.wav$/, '.aiff');
+  const r = await run('say', ['-v', name, '-o', aiff, '--', text]);
+  if (r.code !== 0 || !fs.existsSync(aiff)) throw new Error(`say -v "${name}" lỗi: ` + r.out.slice(-200));
+  await toWav48(aiff, dst); fs.rmSync(aiff, { force: true });
 }
 
 async function toWav48(src, dst) {
@@ -152,8 +206,10 @@ export function synthVoice(...args) {
   ttsChain = p.catch(() => {});
   return p;
 }
+const hasEdgeTts = () => spawnSync(PY, ['-c', "import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('edge_tts') else 1)"], { windowsHide: true, timeout: 20000 }).status === 0;
 async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAULT_VOICE, log = console.log, fallback = true } = {}) {
   fs.mkdirSync(workDir, { recursive: true });
+  if (engine === 'vieneu' && isSayVoice(voice)) engine = 'say';
   if (engine === 'vieneu' && isKokoroVoice(voice)) engine = 'kokoro';
   // giọng nhân bản: lỗi rõ ràng nếu đã xoá; cache theo cả đoạn mẫu (refHash)
   const clone = engine === 'vieneu' && isCloneVoice(voice) ? cloneRef(voice) : null;
@@ -165,6 +221,10 @@ async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAUL
     return { ...l, spoken, file: path.join(workDir, `voice-${h}.wav`) };
   });
   const todo = items.filter((it) => !fs.existsSync(it.file));
+  if (engine === 'say') {
+    for (const it of todo) { log(`giọng: macOS ${voice}: "${it.spoken}"`); await saySynth(voice, it.spoken, it.file); }
+    todo.length = 0;
+  }
   const LOCAL = { vieneu: ['VieNeu', 'tts_vieneu.py'], kokoro: ['Kokoro', 'tts_kokoro.py'] }[engine];
   if (todo.length && LOCAL) {
     const [label, script] = LOCAL;
@@ -188,6 +248,13 @@ async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAUL
     if (!fallback) throw new Error(`Không tạo được giọng đọc ${engine} cho "${it.spoken}"`);
     const ev = edgeVoiceFor(voice), mp3 = it.file.replace(/\.wav$/, '.mp3');
     log(`giọng: edge-tts ${ev}: "${it.spoken}"`);
+    const edgeOk = hasEdgeTts();
+    if (!edgeOk && lang === 'fr' && process.platform === 'darwin') { // pas de edge-tts : voix française intégrée à macOS
+      const sv = /^say:/.test(voice) ? voice : 'say:' + (/^fr-FR-Henri/.test(ev) ? 'Thomas' : 'Amélie');
+      log(`giọng: không có edge-tts, dùng giọng macOS ${sv}`);
+      await saySynth(sv, it.spoken, it.file);
+      continue;
+    }
     const r = await run(PY, ['-m', 'edge_tts', '--voice', ev, '--text', it.spoken, '--write-media', mp3], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     if (r.code !== 0 || !fs.existsSync(mp3)) throw new Error(`Không tạo được giọng đọc (${LOCAL ? LOCAL[0] + ' và ' : ''}edge-tts đều lỗi): ` + r.out.slice(-300));
     await toWav48(mp3, it.file); fs.rmSync(mp3, { force: true });
